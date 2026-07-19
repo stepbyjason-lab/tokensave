@@ -58,7 +58,7 @@ Four modes, three headline artifacts.
 | **Pre-flight** | `model_selector.py` — natural-language task → recommended model + rationale + cost. | 0 LLM calls |
 | **Authoring** | 9 forbidden-pattern checklist + 24-row task-to-model matrix for writing new SKILL.md / agents | passive |
 | **Audit** | `audit.py` — 9 static rules across your `~/.claude`. JSON output supported. | ~5 sec, 0 LLM calls |
-| **Hook** | `settings.json` runtime guard on `PreToolUse:Task` and `UserPromptSubmit`. Never blocks. | 0 blocking |
+| **Hook** | `settings.json` runtime guard on `PreToolUse:Task|Agent` and `UserPromptSubmit`. Never blocks. | 0 blocking |
 
 Three headline artifacts:
 

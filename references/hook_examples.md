@@ -22,7 +22,7 @@ Claude Code의 hook 시스템은 settings.json에 정의된 외부 명령을 특
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Task",
+        "matcher": "Task|Agent",
         "hooks": [
           {
             "type": "command",
@@ -54,7 +54,7 @@ Claude Code의 hook 시스템은 settings.json에 정의된 외부 명령을 특
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Task",
+        "matcher": "Task|Agent",
         "hooks": [
           {
             "type": "command",
@@ -67,7 +67,7 @@ Claude Code의 hook 시스템은 settings.json에 정의된 외부 명령을 특
 }
 ```
 
-## 2. 검출되는 패턴 (PreToolUse Task)
+## 2. 검출되는 패턴 (PreToolUse — subagent spawn: 구버전 `Task`, 현행 `Agent`)
 
 `hook_check.py pretooluse` 가 검출:
 
@@ -101,7 +101,7 @@ Claude Code의 hook 시스템은 settings.json에 정의된 외부 명령을 특
 python3 /path/to/tokensave/scripts/hook_check.py self-test
 
 # 실제 payload 흐름 시뮬레이션 (stdin)
-echo '{"tool_name":"Task","tool_input":{"description":"BibTeX 생성"}}' | \
+echo '{"tool_name":"Agent","tool_input":{"description":"BibTeX 생성"}}' | \
   python3 /path/to/tokensave/scripts/hook_check.py pretooluse
 
 # UserPromptSubmit 시뮬레이션

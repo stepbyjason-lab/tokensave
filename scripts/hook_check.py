@@ -17,7 +17,7 @@ Usage:
 settings.json 예제:
 {
   "hooks": {
-    "PreToolUse": [{"matcher": "Task",
+    "PreToolUse": [{"matcher": "Task|Agent",
       "hooks": [{"type": "command",
         "command": "python3 /path/to/tokensave/scripts/hook_check.py pretooluse"}]}],
     "UserPromptSubmit": [{
@@ -54,14 +54,14 @@ except ImportError:
 def check_pretooluse(payload: dict) -> list[str]:
     """Claude Code PreToolUse hook payload 분석.
 
-    Task tool payload 예시 (subset):
-      {"tool_name": "Task", "tool_input": {"subagent_type": "...",
+    subagent spawn tool payload 예시 (subset) — 구버전 "Task", 현행 "Agent":
+      {"tool_name": "Agent", "tool_input": {"subagent_type": "...",
        "description": "...", "prompt": "..."}}
     """
     warnings = []
     tool_name = payload.get("tool_name", "")
-    if tool_name != "Task":
-        return warnings  # Task 아니면 통과
+    if tool_name not in ("Task", "Agent"):
+        return warnings  # subagent spawn 아니면 통과
 
     tool_input = payload.get("tool_input", {})
     desc = str(tool_input.get("description", "")) + " " + str(tool_input.get("prompt", ""))
@@ -185,7 +185,7 @@ def check_userprompt(payload: dict) -> list[str]:
 # ─── self-test ───────────────────────────────────────────────────────────────
 
 SAMPLE_PRETOOLUSE = {
-    "tool_name": "Task",
+    "tool_name": "Agent",
     "tool_input": {
         "subagent_type": "pm-citation-formatter (opus)",
         "description": "BibTeX 생성하고 cross-reference 정규화",
@@ -220,15 +220,15 @@ def main() -> int:
     ap.add_argument("mode", choices=["pretooluse", "userprompt", "self-test"])
     args = ap.parse_args()
 
+    # Windows 레거시 콘솔(CP949 등)에서 stdout이 strict 인코딩이면 한글·특수문자
+    # 출력 시 UnicodeEncodeError → exit 1이 될 수 있다. 세 스트림 모두 UTF-8로 고정
+    # (stderr는 기본 backslashreplace라 안 죽지만 모지바케 방지).
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+
     if args.mode == "self-test":
         return self_test()
-
-    # Windows 레거시 콘솔(CP949 등)에서 stdout이 strict 인코딩이면 한글·특수문자
-    # 출력 시 UnicodeEncodeError → exit 1이 될 수 있다. 항상 UTF-8로 고정.
-    if hasattr(sys.stdin, "reconfigure"):
-        sys.stdin.reconfigure(encoding="utf-8", errors="replace")
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
 
     # stdin에서 JSON payload 읽기
     try:
