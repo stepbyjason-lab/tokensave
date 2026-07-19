@@ -6,7 +6,8 @@ settings.json hook으로 등록 가능한 런타임 가드.
 PreToolUse (Agent 호출 직전 모델 적정성 경고) + UserPromptSubmit (LLM-overuse
 키워드 자동 탐지) 두 종류 지원.
 
-출력: stderr에 경고만, exit 0 (블로킹 안 함 — 가이드 전용).
+출력: userprompt 모드는 stdout(모델 컨텍스트 주입), pretooluse 모드는 stderr(로그).
+exit 0 (블로킹 안 함 — 가이드 전용).
 
 Usage:
   python3 hook_check.py pretooluse       # Claude Code가 stdin으로 payload 전달
@@ -121,22 +122,27 @@ def check_pretooluse(payload: dict) -> list[str]:
 
 # ─── 룰 2: UserPromptSubmit — 사용자 입력 LLM-overuse 키워드 탐지 ───────────
 
+# 한글 조사 문제: Python unicode \w는 한글도 word char라 "opus로"의 s-로 사이에
+# \b가 성립하지 않는다. 키워드 뒤 조사를 선택적으로 허용하고 그 뒤 비-word를 요구한다.
+_JOSA = r"(?:으로|에서|부터|까지|은|는|이|가|을|를|로|와|과|도|만|의|에)?"
+_KO_END = _JOSA + r"(?=\W|$)"
+
 OVERUSE_KEYWORDS_PATTERNS = [
-    (r"\b모두\s*opus\b|\b전부\s*opus\b|\b전체\s*opus\b",
+    (rf"\b(?:모두|전부|전체){_JOSA}\s*opus{_KO_END}",
      "모든 agent을 opus로 — anti-pattern [C1.1, 사용자 99.0% 안 됨]"),
-    (r"\b5\s*인\s*팀\b|\b10\s*인\s*팀\b|\b15\s*인\s*팀\b",
+    (rf"\b(?:5|10|15)\s*인\s*팀{_KO_END}",
      "5+ 인 팀 — 7×~15× cost multiplier [C3.1]. 진입 전 단일 세션 가능성 자문"),
-    (r"\b에이전트\s*팀\b.*\b추가\b|\b신규\s*하네스\b",
+    (rf"에이전트\s*팀{_JOSA}.*추가{_KO_END}|신규\s*하네스{_KO_END}",
      "신규 하네스 — 기존 하네스로 충분한가? spawn 20K~85K 회수 가능한가? [C6.1]"),
-    (r"\b모두\s*병렬\b|\b전체\s*병렬\b|\b무제한\s*병렬\b",
+    (rf"(?:모두|전체|무제한){_JOSA}\s*병렬{_KO_END}",
      "병렬 무제한 — fanout cap (3~5) 권고 [C3.2]"),
-    (r"\b1시간\b.*\b세션\b|\b장시간\s*세션\b",
+    (rf"\b1시간{_JOSA}.*세션{_KO_END}|장시간\s*세션{_KO_END}",
      "Kitchen-sink session 위험 [C4.4]. /clear, /compact 60% 전"),
-    (r"\bopus\b.*\b(grep|탐색|파일\s*카운트|boilerplate)\b",
+    (rf"\bopus{_KO_END}.*(?:\bgrep{_KO_END}|탐색{_KO_END}|파일\s*카운트{_KO_END}|\bboilerplate{_KO_END})",
      "Opus + 탐색/카운트 — Haiku 가능 [task #2·22]"),
-    (r"\bregex\b.*\bopus\b|\bopus\b.*\bregex\b",
+    (rf"\bregex{_KO_END}.*\bopus{_KO_END}|\bopus{_KO_END}.*\bregex{_KO_END}",
      "Opus + regex — Python 분기 우선 [C2.1 HD-003, S-C09]"),
-    (r"\bBibTeX\b.*\bopus\b|\b인용\s*정규화\b.*\bopus\b",
+    (rf"\bBibTeX{_KO_END}.*\bopus{_KO_END}|인용\s*정규화{_KO_END}.*\bopus{_KO_END}",
      "Opus + BibTeX/인용 정규화 — pybtex 우선 [C2.2]"),
 ]
 
@@ -208,13 +214,21 @@ def self_test() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(
         description="tokensave hook_check — PreToolUse / UserPromptSubmit guard. "
-                    "Reads payload from stdin, emits warnings to stderr, exit 0."
+                    "Reads payload from stdin. userprompt mode emits warnings to "
+                    "stdout (injected into model context), pretooluse to stderr. exit 0."
     )
     ap.add_argument("mode", choices=["pretooluse", "userprompt", "self-test"])
     args = ap.parse_args()
 
     if args.mode == "self-test":
         return self_test()
+
+    # Windows 레거시 콘솔(CP949 등)에서 stdout이 strict 인코딩이면 한글·특수문자
+    # 출력 시 UnicodeEncodeError → exit 1이 될 수 있다. 항상 UTF-8로 고정.
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
 
     # stdin에서 JSON payload 읽기
     try:
@@ -231,8 +245,12 @@ def main() -> int:
     else:
         warnings = check_userprompt(payload)
 
+    # UserPromptSubmit은 stdout+exit 0이어야 모델 컨텍스트에 주입된다 (Claude Code 규약).
+    # PreToolUse는 plain-text stdout이 주입되지 않으므로(구조화 JSON
+    # hookSpecificOutput.additionalContext 만 주입) stderr 유지 (로그용).
+    out = sys.stdout if args.mode == "userprompt" else sys.stderr
     for w in warnings:
-        print(w, file=sys.stderr)
+        print(w, file=out)
 
     return 0  # 항상 통과 — 가이드만
 

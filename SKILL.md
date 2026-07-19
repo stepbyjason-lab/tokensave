@@ -207,7 +207,7 @@ audit.py는 `taxonomy.json`을 로드해 다음 9개 룰을 적용한다. 각 �
 
 ## MODE 4: HOOK (런타임 자동 가드)
 
-`~/.claude/settings.json` 의 PreToolUse(Task matcher) + UserPromptSubmit 두 hook에 `scripts/hook_check.py` 등록 → 매번 자각 없이 가드. 출력은 stderr 경고만(exit 0, 블로킹 ❌).
+`~/.claude/settings.json` 의 PreToolUse(Task matcher) + UserPromptSubmit 두 hook에 `scripts/hook_check.py` 등록 → 매번 자각 없이 가드. UserPromptSubmit 경고는 stdout(모델 컨텍스트 주입), PreToolUse 경고는 stderr(로그) — 둘 다 exit 0, 블로킹 ❌.
 
 **상세 설정·JSON 예제·트리거 keyword 전체 → `references/hook_examples.md`**
 

@@ -6,10 +6,10 @@
 
 Claude Code의 hook 시스템은 settings.json에 정의된 외부 명령을 특정 이벤트마다 실행한다. tokensave는 두 종류의 hook을 제공:
 
-1. **PreToolUse (Agent 호출 직전)** — Task tool payload에서 결정적 keyword·opus 남용·5+ fan-out 감지 → stderr 경고.
-2. **UserPromptSubmit (사용자 입력 시)** — overuse keyword·결정적 작업·컨텍스트 비대 감지 → stderr 경고.
+1. **PreToolUse (Agent 호출 직전)** — Task tool payload에서 결정적 keyword·opus 남용·5+ fan-out 감지 → stderr 경고(로그용 — plain-text stdout은 모델에 주입되지 않음).
+2. **UserPromptSubmit (사용자 입력 시)** — overuse keyword·결정적 작업·컨텍스트 비대 감지 → **stdout 경고**(exit 0이면 모델 컨텍스트에 주입되는 것이 Claude Code 규약).
 
-**핵심 원칙:** stderr 경고만, exit 0 (블로킹 ❌). 사용자가 결정. tokensave는 가이드 역할.
+**핵심 원칙:** 경고만, exit 0 (블로킹 ❌). 사용자가 결정. tokensave는 가이드 역할.
 
 ## 1. 설치 위치
 
@@ -127,7 +127,7 @@ export TOKENSAVE_HOOK_DISABLE=1
 hook 실행 자체가 토큰 낭비가 되어선 안 된다:
 
 - **LLM 호출 0회** — hook_check.py는 정규식 매칭만. 외부 API 호출 없음.
-- **stderr 경고만** — 메시지 짧게 (각 ≤ 120자), 사용자가 한눈에 파악.
+- **경고 메시지 짧게** (각 ≤ 120자) — UserPromptSubmit stdout 주입분이 곧 컨텍스트 비용이므로 최소화.
 - **exit 0** — 블로킹 시 사용자 흐름 끊김 = UX 망가짐 + 우회 비용.
 - **빠른 실행** — `python3 hook_check.py userprompt` 1초 미만 (정규식만이므로).
 
