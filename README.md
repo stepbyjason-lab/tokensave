@@ -63,7 +63,7 @@
 | **Pre-flight** | `model_selector.py` — 자연어 작업 설명 → 추천 모델 + 근거 + 비용 추정 | LLM 0회 |
 | **Authoring** | 9대 금지 패턴 체크리스트 + 24행 task→model 매트릭스 | passive |
 | **Audit** | `audit.py` — `~/.claude` 전체에 9개 정적 룰 적용 | 약 5초, LLM 0회 |
-| **Hook** | `settings.json` 런타임 가드 (`PreToolUse:Task|Agent` + `UserPromptSubmit`) — 블로킹 안 함 | 0 blocking |
+| **Hook** | `settings.json` 런타임 가드 (`PreToolUse:Task\|Agent` + `UserPromptSubmit`) — 블로킹 안 함 | 0 blocking |
 
 **3개 헤드라인 산출물:**
 

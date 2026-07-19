@@ -85,7 +85,7 @@ Claude Code의 hook 시스템은 settings.json에 정의된 외부 명령을 특
 | 패턴 | 검출 정규식 | 출력 |
 |------|------------|------|
 | All-opus | `모두\s*opus`, `전부\s*opus` | `[tokensave OVERUSE] 모든 agent을 opus로 — anti-pattern [C1.1, 사용자 99.0% 안 됨]` |
-| 5+ 팀 | `5\s*인\s*팀`, `10\s*인\s*팀` | `5+ 인 팀 — 7×~15× cost multiplier [C3.1]. 진입 전 단일 세션 자문` |
+| 5+ 팀 | `(\d+)\s*(?:인|명)\s*팀` — 숫자 캡처 후 정수 ≥5 비교(6·7·9·11인/명 팀도 전부 매칭, 5·10 리터럴 한정 아님) | `5+ 인 팀 — 7×~15× cost multiplier [C3.1]. 진입 전 단일 세션 자문` |
 | 신규 하네스 | `신규\s*하네스`, `에이전트\s*팀.*추가` | `기존 하네스로 충분한가? spawn 회수 가능? [C6.1]` |
 | 병렬 무제한 | `모두\s*병렬`, `무제한\s*병렬` | `병렬 무제한 — fanout cap (3~5) 권고 [C3.2]` |
 | 장시간 세션 | `1시간\s*세션`, `장시간\s*세션` | `Kitchen-sink session 위험 [C4.4]` |
@@ -153,16 +153,17 @@ which python3
 # 2. 스크립트 실행 권한
 chmod +x /path/to/tokensave/scripts/hook_check.py
 
-# 3. 의존 모듈 확인
-python3 -c "from /path/to/tokensave/scripts/model_selector import recommend"
+# 3. 의존 모듈 확인 (경로를 import 문에 직접 못 쓰므로 sys.path에 추가 후 import)
+python3 -c "import sys; sys.path.insert(0, '/path/to/tokensave/scripts'); from model_selector import recommend; print(recommend)"
 
 # 4. Claude Code hook 로그
-# settings.json에 "hooks": [...] 등록 후 Claude Code 재시작 필요
+# settings.json 변경은 최신 Claude Code에서 파일 워처로 감지된다 — 재시작이
+# 필요할 수는 있지만(환경에 따라 다름) 항상 필수는 아니다.
 ```
 
 ## 인접 참고
 
-- `scripts/hook_check.py` — 본 hook 구현체 (300줄)
+- `scripts/hook_check.py` — 본 hook 구현체 (391줄)
 - `scripts/model_selector.py` — hook이 의존하는 결정 트리
 - `references/anti_patterns_atlas.md` — hook이 검출하는 패턴 카드 29개
 - Anthropic 공식: `docs.anthropic.com/en/docs/claude-code/hooks`
