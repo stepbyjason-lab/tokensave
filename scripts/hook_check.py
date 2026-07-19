@@ -6,7 +6,9 @@ settings.json hook으로 등록 가능한 런타임 가드.
 PreToolUse (Agent 호출 직전 모델 적정성 경고) + UserPromptSubmit (LLM-overuse
 키워드 자동 탐지) 두 종류 지원.
 
-출력: userprompt 모드는 stdout(모델 컨텍스트 주입), pretooluse 모드는 stderr(로그).
+출력: userprompt 모드는 plain stdout(모델 컨텍스트 주입). pretooluse 모드는 경고가
+있을 때 hookSpecificOutput.additionalContext를 담은 JSON을 stdout에 출력해 모델
+컨텍스트에 주입하고, 동일 경고를 사람이 읽는 평문으로 stderr에도 남긴다(로컬 디버그용).
 exit 0 (블로킹 안 함 — 가이드 전용).
 
 Usage:
@@ -214,8 +216,11 @@ def self_test() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(
         description="tokensave hook_check — PreToolUse / UserPromptSubmit guard. "
-                    "Reads payload from stdin. userprompt mode emits warnings to "
-                    "stdout (injected into model context), pretooluse to stderr. exit 0."
+                    "Reads payload from stdin. userprompt mode emits warnings to plain "
+                    "stdout (injected into model context). pretooluse mode emits warnings "
+                    "as JSON on stdout (hookSpecificOutput.additionalContext, also "
+                    "injected into model context) and duplicates them as plain text on "
+                    "stderr (local debug log). exit 0."
     )
     ap.add_argument("mode", choices=["pretooluse", "userprompt", "self-test"])
     args = ap.parse_args()
@@ -242,15 +247,30 @@ def main() -> int:
 
     if args.mode == "pretooluse":
         warnings = check_pretooluse(payload)
+        # stderr에도 남겨 로컬 디버그(--debug)에서 눈으로 확인 가능하게.
+        for w in warnings:
+            print(w, file=sys.stderr)
+        # PreToolUse는 plain-text stdout이 주입되지 않는다 — 모델 컨텍스트 주입은
+        # hookSpecificOutput.additionalContext(구조화 JSON) 채널로만 된다(공식 문서
+        # code.claude.com/docs/en/hooks "Available Decision Fields" 확인, 2026-07-19).
+        # permissionDecision 필드는 절대 넣지 않는다 — "allow"조차 단순 통과가 아니라
+        # 일반 대화형 승인 프롬프트를 건너뛰는 자동 승인으로 동작해, 사용자가 걸어둔
+        # ask 규칙을 조용히 우회할 위험이 있다(code.claude.com/docs/en/hooks
+        # #pretooluse-decision-control). 이 필드를 비우면(= 아예 안 주면) "결정 없음,
+        # 정상 권한 흐름 계속"으로 처리된다(code.claude.com/docs/en/hooks-guide
+        # #read-input-and-return-output) — 경고만 주입하고 싶은 tokensave 의도에 맞다.
+        if warnings:
+            print(json.dumps({
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "additionalContext": "\n".join(warnings),
+                }
+            }, ensure_ascii=False))
     else:
         warnings = check_userprompt(payload)
-
-    # UserPromptSubmit은 stdout+exit 0이어야 모델 컨텍스트에 주입된다 (Claude Code 규약).
-    # PreToolUse는 plain-text stdout이 주입되지 않으므로(구조화 JSON
-    # hookSpecificOutput.additionalContext 만 주입) stderr 유지 (로그용).
-    out = sys.stdout if args.mode == "userprompt" else sys.stderr
-    for w in warnings:
-        print(w, file=out)
+        # UserPromptSubmit은 plain stdout+exit 0만으로 모델 컨텍스트에 주입된다.
+        for w in warnings:
+            print(w)
 
     return 0  # 항상 통과 — 가이드만
 
