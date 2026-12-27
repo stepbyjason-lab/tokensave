@@ -242,12 +242,13 @@ tokensave/
 └── _workspace/                            # research notes, audit baseline (read-only, gitignored)
 ```
 
-## Companion: harness-diagnostic
+## Companion tools — harness-diagnostic & context-hygiene
 
-`tokensave` and [`harness-diagnostic`](https://github.com/epoko77-ai/harness-diagnostic) are by the same operator and are designed to be used together:
+`tokensave`, [`harness-diagnostic`](https://github.com/epoko77-ai/harness-diagnostic), and [`context-hygiene`](https://github.com/epoko77-ai/context-hygiene) are by the same operator and complement each other:
 
 - `harness-diagnostic` answers **"what is structurally missing in my harness?"** — 21 gaps across five architectural layers, Python prototype detects 8 via regex.
 - `tokensave` answers **"where is my harness burning money and what do I do about it?"** — 31 sub-patterns, static audit, model decision tree, cost estimator, optimal team composition matrix, runtime hook.
+- [`context-hygiene`](https://github.com/epoko77-ai/context-hygiene) answers **"what unused Turn-1 skills, plugins, and MCP connectors sit in every call, and which $O(N^2)$ sessions burn prompt cache?"** — 10s read-only X-ray across Claude Code, Codex CLI, and Antigravity with zero model downgrades, safe archival, non-blocking boundary hooks, and 1-command rollback (`uvx --from git+https://github.com/epoko77-ai/context-hygiene.git context-hygiene scan --days 30`).
 
 Hybrid workflow: run `harness-diagnostic` first for structural gaps, then `tokensave audit.py` for cost gaps. 4 of harness-diagnostic's 21 gaps overlap (HD-003, HD-010, HD-011, HD-020) — those are both reliability bugs and cost bugs.
 
